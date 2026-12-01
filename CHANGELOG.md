@@ -9,6 +9,10 @@
 ### Fixed
 
 - A host that passes `systemPrompt` as one string made the `before_agent_start` handlers throw `event.systemPrompt.join is not a function`. A string is now read as a single prompt part.
+### Notes
+
+- Cache measured on an Anthropic API-key session (claude-sonnet-5-5, host 19.4.1, one run per cell): a new session inside the cache TTL with a different `<memories>` block read 50,142 tokens and wrote 2,954 on this build against 39,014 and 14,029 on `main`; turns of one process were identical. Method and limits in `docs/system-prompt-cache.md`.
+
 ## 1.28.1
 
 ### Changed

@@ -135,6 +135,7 @@ See the [interface & commands reference](docs/interface.md) for every view, keyb
 - [Judgment](docs/judgment.md): calibrated choice, bool, and score answers over one state, batched into a single backend request, and the four gates that read them.
 - [Image](docs/image.md): generate and edit images through an ordered chain of up to 10 models, with four wire dialects and per-model dialect overrides.
 - [Memory & recall](docs/memory-recall.md): compact ranked hits, uniform follow calls, lossless expansion, and guest-local `memory.walk` computation.
+- [System prompt cache](docs/system-prompt-cache.md): how the host's system prompt parts map to cache breakpoints, and the measured effect of keeping them separate.
 - [Interface & commands](docs/interface.md): dashboard, settings, keybindings, slash commands, and headless runs.
 - [Agents, actors & mesh](docs/agents.md): model handoff, `/fabric prewalk`, runners, transports, actors, councils, recursive queries, and durable coordination.
 - [Durable residency through OMP](docs/residency-runtime.md): background host lifecycle and the OMP-runtime launcher boundary.
