@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Schema enforce mode no longer fails startup with `Fabric provider component manifest mismatch. Missing: extensions.` Enforce mode keeps the captured-tool catalog private to the `omp` adapter and does not install the `extensions` provider, but the startup manifest still expected `extensions` whenever that catalog existed. The install and the expected-providers list now share one condition, so enforce mode expects `extensions` only when it is installed. Other schema modes are unchanged (#30).
+
 ## 1.28.1
 
 ### Changed
