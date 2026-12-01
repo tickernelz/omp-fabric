@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The durable resident host, and any child that loads the Fabric extension with an empty tool allowlist, failed to start on OMP 19.2.0 and later (#31). The launcher passed `--no-tools` together with `--extension`, which the host refuses ("--no-tools cannot be combined with --extension, -e, --hook, or --trusted-extension"). They now pass `--tools=`, which removes the built-in tools and keeps the extension's own. The durable residency E2E is skipped in CI, so the failure went unnoticed.
+
 ## 1.28.1
 
 ### Changed
