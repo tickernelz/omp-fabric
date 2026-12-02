@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.29.0
 
 ### Added
 
@@ -22,6 +22,8 @@
 ### Notes
 
 - Cache measured on an Anthropic API-key session (claude-sonnet-5-5, host 19.4.1, one run per cell): a new session inside the cache TTL with a different `<memories>` block read 50,142 tokens and wrote 2,954 on this build against 39,014 and 14,029 on `main`; turns of one process were identical. Method and limits in `docs/system-prompt-cache.md`.
+- CI: Test green at the merged code: 12373b1 run 46148412469 (#28), bcd6753 run 46154738413 (#29), f655839 run 46760570452 (#32), e3f5124 run 46592271221 (#30), e6081c8 run 46756774537 (#22); fixup heads 77db8c76 run 46853483893, 3424857c run 46853491755, d57deedf run 46853499512, e21256d7 run 46853502669; main 0ebd244b run 46854985636. All green on ubuntu and windows, 2 shards each.
+
 
 ## 1.28.1
 
