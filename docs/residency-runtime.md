@@ -21,7 +21,7 @@ than directly under `node`.
 ```text
 Fabric residency client
   -> detached Node launcher
-    -> omp --mode rpc --no-session --no-tools --extension omp-entry.js
+    -> omp --mode rpc --no-session --tools= --extension omp-entry.js
       -> OMP extension loader
         -> ResidentHost
 ```

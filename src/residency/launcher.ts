@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crossSpawn from "cross-spawn";
+import { ompToolArguments } from "../core/omp-tool-flags.js";
 import { observeResidentOwner } from "./launcher-owner.js";
 
 const NODE_SCRIPT_EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"]);
@@ -83,7 +84,7 @@ try {
   const child = spawnOmp(config.ompBinary, [
     "--mode", "rpc",
     "--no-session",
-    "--no-tools",
+    ...ompToolArguments([], true),
     "--no-extensions",
     "--no-skills",
     "--extension", entry,
