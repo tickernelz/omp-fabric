@@ -2,9 +2,26 @@
 
 ## Unreleased
 
+### Added
+
+- `agents.run()` and `agents.spawn()` can use existing OMP Markdown agent definitions by name, without copying them into `fabric.json`. Optional `agents.roles` entries override the OMP definitions.
+- Role models, including host aliases such as `@smol`, take precedence over the current OMP model unless the call explicitly supplies a model.
+- Fabric passes host model role aliases through to OMP workers so OMP can use the selected role’s retry chain.
+- Add the default-off `judgment.gates.modelTier` setting. It lets Judge select an OMP model role for an unpinned delegation and preserves the normal route if the suggestion cannot be used.
+
+### Changed
+
+- The `before_agent_start` handler no longer joins the host's system prompt parts into one string. It keeps every part as it is and in order, restores the skills section inside the one part that carries it (or appends it as an extra part when none does), and adds Fabric's guidance as a separate trailing part, only when there is any. Provider prompt caching places breakpoints between parts, so a part that changes per turn, such as recalled memories, no longer invalidates the cached prefix before it. The guidance used to be glued onto the end of the joined prompt, which made the whole prompt one part that changed whenever any piece did.
+
 ### Fixed
 
+- The durable resident host, and any child that loads the Fabric extension with an empty tool allowlist, failed to start on OMP 19.2.0 and later (#31). The launcher passed `--no-tools` together with `--extension`, which the host refuses ("--no-tools cannot be combined with --extension, -e, --hook, or --trusted-extension"). They now pass `--tools=`, which removes the built-in tools and keeps the extension's own. The durable residency E2E is skipped in CI, so the failure went unnoticed.
 - Schema enforce mode no longer fails startup with `Fabric provider component manifest mismatch. Missing: extensions.` Enforce mode keeps the captured-tool catalog private to the `omp` adapter and does not install the `extensions` provider, but the startup manifest still expected `extensions` whenever that catalog existed. The install and the expected-providers list now share one condition, so enforce mode expects `extensions` only when it is installed. Other schema modes are unchanged (#30).
+- A host that passes `systemPrompt` as one string made the `before_agent_start` handlers throw `event.systemPrompt.join is not a function`. A string is now read as a single prompt part.
+
+### Notes
+
+- Cache measured on an Anthropic API-key session (claude-sonnet-5-5, host 19.4.1, one run per cell): a new session inside the cache TTL with a different `<memories>` block read 50,142 tokens and wrote 2,954 on this build against 39,014 and 14,029 on `main`; turns of one process were identical. Method and limits in `docs/system-prompt-cache.md`.
 
 ## 1.28.1
 
