@@ -520,6 +520,9 @@ export class FabricRuntimeState {
       effectiveFullCodeMode && (this.#config.capture.enabled || enforceSchema)
         ? new CapturedToolsProvider(this.capturedTools)
         : undefined;
+    // The install below and the startup manifest check must agree on this one
+    // condition, or enforce mode expects a provider it never installs.
+    const exposesExtensionsProvider = capturedToolsProvider !== undefined && !enforceSchema;
     if (effectiveFullCodeMode) {
       const sessionIdentity = {
         getSessionId: () => context.sessionManager.getSessionId(),
@@ -568,7 +571,7 @@ export class FabricRuntimeState {
       },
       start: (provider) => provider.warmup(),
     }));
-    if (capturedToolsProvider && !enforceSchema) {
+    if (exposesExtensionsProvider) {
       await installBuiltin(createProviderComponent({
         provider: "extensions",
         description: "Captured extension tool catalog",
@@ -1034,7 +1037,7 @@ export class FabricRuntimeState {
     }
     const expectedBuiltinProviders = new Set<string>([
       ...(effectiveFullCodeMode ? ["omp"] : []),
-      ...(capturedToolsProvider ? ["extensions"] : []),
+      ...(exposesExtensionsProvider ? ["extensions"] : []),
       "mcp",
       ...(this.#config.mesh.enabled ? ["mesh", "state"] : []),
       "schema",

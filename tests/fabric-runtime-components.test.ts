@@ -383,4 +383,73 @@ describe("Fabric runtime provider components", () => {
       fs.rmSync(cwd, { recursive: true, force: true });
     }
   });
+  it("starts in schema enforce mode without exposing the extensions provider", async () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "omp-fabric-enforce-extensions-"));
+    fs.mkdirSync(path.join(cwd, ".omp"), { recursive: true });
+    vi.stubEnv("OMP_FABRIC_AGENT_DIR", path.join(cwd, "agent"));
+    vi.stubEnv("OMP_FABRIC_PROJECT_ROOT", cwd);
+    const omp = {
+      events: { emit: vi.fn() },
+      getThinkingLevel: vi.fn(() => "off"),
+      sendMessage: vi.fn(),
+    } as unknown as ExtensionAPI;
+    const context = {
+      cwd,
+      hasUI: false,
+      isProjectTrusted: () => true,
+      isIdle: () => true,
+      hasPendingMessages: () => false,
+      modelRegistry: {
+        find: vi.fn(),
+        getApiKeyAndHeaders: vi.fn(),
+      },
+      sessionManager: {
+        getSessionId: () => "enforce-extensions-session",
+        getSessionFile: () => undefined,
+        getBranch: () => [],
+        getLeafId: () => undefined,
+      },
+      ui: {
+        setStatus: vi.fn(),
+        notify: vi.fn(),
+      },
+    } as unknown as ExtensionContext;
+    const config = normalizeFabricConfig({
+      schema: { mode: "enforce" },
+      capture: { enabled: true },
+      mcp: { enabled: false, cache: { enabled: false } },
+      mesh: { enabled: false },
+      memory: { enabled: false },
+      agents: { enabled: false },
+      residency: { enabled: false },
+      prewalk: { enabled: false, alwaysRearm: false },
+    });
+    const fixture = path.join(cwd, "unused.mjs");
+    fs.writeFileSync(fixture, "export default {};");
+    const runtime = new FabricRuntimeState(omp, new CapturedToolCatalog(), {
+      paths: {
+        extension: fixture,
+        worker: fixture,
+        residentHost: fixture,
+        skills: cwd,
+      },
+    });
+    try {
+      // Enforce keeps the captured-tool catalog private to the OMP adapter, so
+      // startup must expect no generic extensions.* namespace.
+      await runtime.initialize(context, config);
+      const providers = runtime.registry.providers().map((provider) => provider.name);
+      expect(providers).toContain("omp");
+      expect(providers).not.toContain("extensions");
+      const installed = runtime.componentGraph().components
+        .filter((component) => component.id.startsWith("fabric.provider."))
+        .map((component) => component.id);
+      expect(installed).toContain("fabric.provider.omp");
+      expect(installed).not.toContain("fabric.provider.extensions");
+    } finally {
+      await runtime.shutdown();
+      vi.unstubAllEnvs();
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });
