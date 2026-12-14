@@ -252,6 +252,17 @@ The view is closed-world. A call outside the view fails even when the live regis
 
 When a dependency disappears, or when its generation or descriptor target changes, the supervisor retires the providers and unloads the dependent components first. It then unwinds effects in LIFO order, releases the old view, and reconciles against the new target.
 
+### Selecting an optional provider
+
+Declare both exact refs when two providers implement the same contract. Choose from the committed view during activation. For example, a component with a required `base.status` and an optional `external.status` can select its reader like this:
+
+```ts
+const ref = context.view.bindings["external.status"] ? "external.status" : "base.status";
+const status = await context.call(ref);
+```
+
+Fabric captures the provider bindings before it asks for action descriptions. If a provider is replaced during description, the current resolution uses the original generation for all its refs. A later resolution sees the replacement. The supervisor reconciles when the optional provider appears, changes generation, or leaves. Let invocation failures propagate so a failed call cannot trigger a second execution through the other provider.
+
 ## Effects and guarantees
 
 Every activation runs inside a `FabricEffectScope`:

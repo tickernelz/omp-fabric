@@ -85,6 +85,37 @@ describe("FabricComponentSupervisor", () => {
     await registry.close();
   });
 
+  it("selects an optional provider only while its action is committed", async () => {
+    const registry = new ActionRegistry();
+    const supervisor = new FabricComponentSupervisor(registry, { invocationContext });
+    const calls: unknown[] = [];
+    registry.register(echoProvider("base", "default"));
+    try {
+      await supervisor.start(entry("consumer"), {
+        name: "consumer",
+        requires: ["base.echo", { ref: "external.echo", optional: true }],
+        async activate(context) {
+          const ref = context.view.bindings["external.echo"] ? "external.echo" : "base.echo";
+          calls.push(await context.call(ref));
+        },
+      });
+      registry.register(echoProvider("external", "first"));
+      await supervisor.settle();
+      registry.register(echoProvider("external", "second"), { overwrite: true });
+      await supervisor.settle();
+      registry.unregister("external");
+      await supervisor.settle();
+      expect(calls).toEqual(["default", "first", "second", "default"]);
+      expect(supervisor.status("consumer")).toMatchObject({
+        state: "active",
+        optionalMissing: ["external.echo"],
+      });
+    } finally {
+      await supervisor.close();
+      await registry.close();
+    }
+  });
+
   it("keeps declaration cycles waiting and reports their exact path", async () => {
     const registry = new ActionRegistry();
     const supervisor = new FabricComponentSupervisor(registry, { invocationContext });

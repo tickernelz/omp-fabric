@@ -56,6 +56,47 @@ const invoke = (
   });
 
 describe("provider binding generations", () => {
+  it("does not mix optional actions from a replacement into a resolving view", async () => {
+    const registry = new ActionRegistry();
+    const closed = vi.fn();
+    const first = provider("first", { close: closed });
+    const second = provider("second");
+    let replaced = false;
+    registry.register({
+      ...first,
+      async describe(name, ctx) {
+        if (!replaced) {
+          replaced = true;
+          registry.register({
+            ...second,
+            async describe(action, request) {
+              const descriptor = await second.describe("echo", request);
+              return descriptor && { ...descriptor, name: action };
+            },
+          }, { overwrite: true });
+        }
+        return first.describe(name, ctx);
+      },
+    });
+    const requirements = ["demo.echo", { ref: "demo.extra", optional: true }];
+    const pinned = await registry.acquireCapabilityView(requirements, context);
+    try {
+      expect(pinned.optionalMissing).toEqual(["demo.extra"]);
+      expect(Object.keys(pinned.view!.bindings)).toEqual(["demo.echo"]);
+      expect(await invoke(registry, { ...context, capabilityView: pinned.view! })).toBe("first");
+      expect(closed).not.toHaveBeenCalled();
+      const next = await registry.inspectCapabilities(requirements, context);
+      expect(next.optionalMissing).toEqual([]);
+      expect(next.view!.bindings["demo.extra"]!.generation).toBe(2);
+      await pinned.release();
+      expect(closed).toHaveBeenCalledOnce();
+    } finally {
+      await pinned.release();
+      await registry.close();
+    }
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
   it("keeps a retiring provider alive for committed views and protects replacements from stale leases", async () => {
     const registry = new ActionRegistry();
     const firstClosed = vi.fn();

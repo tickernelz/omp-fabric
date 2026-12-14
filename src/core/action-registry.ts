@@ -1475,16 +1475,30 @@ export class ActionRegistry {
     const missing: string[] = [];
     const optionalMissing: string[] = [];
     const resolved = new Map<string, FabricCapabilityBindingView>();
+    // A provider can be replaced even inside describe(). Capture every binding
+    // (including absence) before calling out so a view never mixes generations.
+    const candidates = [...normalized]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([ref, optional]) => {
+        try {
+          return { ref, optional, target: this.#parseRef(ref) };
+        } catch (error) {
+          if (!(error instanceof FabricResolutionError)) throw error;
+          return { ref, optional, target: undefined };
+        }
+      });
+    const candidateIds = new Set(candidates.flatMap(({ target }) => target ? [target.binding.id] : []));
     const temporaryReleases: Array<() => Promise<void>> = [];
     let permanentRelease: (() => Promise<void>) | undefined;
     try {
-      for (const [ref, optional] of [...normalized].sort(([left], [right]) =>
-        left.localeCompare(right),
-      )) {
+      for (const id of candidateIds) temporaryReleases.push(this.#providerBindings.retain([id]));
+      for (const { ref, optional, target } of candidates) {
+        if (!target) {
+          (optional ? optionalMissing : missing).push(ref);
+          continue;
+        }
+        const { binding, provider, actionName } = target;
         try {
-          const { binding, provider, actionName } = this.#parseRef(ref);
-          const release = this.#providerBindings.retain([binding.id]);
-          temporaryReleases.push(release);
           const descriptor = await runAbortable(context.signal, () =>
             provider.describe(actionName, context),
           );
