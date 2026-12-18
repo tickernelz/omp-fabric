@@ -16,7 +16,8 @@ const stripWallTimeNotices = (text: string): string => {
   const lines = text.split("\n");
   for (let index = lines.length - 1; index >= 0; index--) {
     if (!WALL_TIME_NOTICE.test(lines[index] ?? "")) continue;
-    const ownBlock = lines[index - 1] === "" && (index + 1 === lines.length || lines[index + 1] === "");
+    if (lines[index - 1] !== "") continue;
+    const ownBlock = index + 1 === lines.length || lines[index + 1] === "";
     lines.splice(ownBlock ? index - 1 : index, ownBlock ? 2 : 1);
   }
   return lines.join("\n");

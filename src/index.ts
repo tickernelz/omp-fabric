@@ -61,6 +61,7 @@ import {
 } from "./core/skill-dir.js";
 import { coreOverridePromptGuidance } from "./core/core-override-guidance.js";
 import { deniedOmpCoreTools, OMP_CORE_TOOL_NAMES } from "./core/omp-tools.js";
+import { hostBashTakesAsync } from "./providers/omp-session-scope.js";
 import {
   fabricExecutionKernelGuidance,
   defaultFabricExecutionGuidance,
@@ -830,7 +831,7 @@ export default async function ompFabric(omp: ExtensionAPI): Promise<void> {
     // from the current prompt (skill references) rides
     // the message channel so provider prefix caches never cold-prefill.
     const guidance = [
-      fabricExecutionKernelGuidance(effectiveFullCodeMode, deniedCoreTools),
+      fabricExecutionKernelGuidance(effectiveFullCodeMode, deniedCoreTools, hostBashTakesAsync),
       resolvedGuidance.slotText,
       fabricSchemaGuidance(schemaMode),
       overrideGuidance,

@@ -1389,7 +1389,7 @@ export const buildFabricSettingsItems = (
           }),
           setting("executor.autoBackground", "Auto-background", config.executor.autoBackground ? "true" : "false", {
             description:
-              "Let OMP hand a long omp.bash call to a background job when input arrives mid-flight. The program then receives a job notice where the command output would have been, so prefer async: true and omp.wait() over enabling this. Takes effect in the next session.",
+              "Let OMP hand a long omp.bash call to a background job when input arrives mid-flight. The program then receives a job notice where the command output would have been, so prefer a background job (async: true, or a trailing & on OMP 19.5 and later) and omp.wait() over enabling this. Takes effect in the next session.",
             values: BOOLEANS,
           }),
           setting(

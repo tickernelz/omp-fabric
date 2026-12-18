@@ -8,6 +8,7 @@ import {
   TRUNCATION_MARKER,
   setOmpSessionIdentity,
 } from "../src/providers/omp-tools-provider.js";
+import { startBackgroundJob } from "./host-background-job.js";
 
 const SESSION_ID = "omp-wait-session";
 const OWNER_ID = "omp-wait-owner";
@@ -55,12 +56,8 @@ describe("omp.wait", () => {
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
     const provider = await OmpToolsProvider.create(process.cwd());
 
-    const started = (await provider.invoke(
-      "bash",
-      { command: "printf waited-output", async: true },
-      context(),
-    )) as { details: { async?: { jobId?: string; state?: string } } };
-    expect(started.details.async?.state).toBe("running");
+    const started = await startBackgroundJob(provider, "printf waited-output", context());
+    expect(started.jobId).toBeDefined();
 
     const waited = (await provider.invoke("wait", {}, context())) as { ok: boolean; output: string };
 
@@ -88,8 +85,7 @@ describe("omp.wait", () => {
     const provider = await OmpToolsProvider.create(process.cwd());
 
     const cap = 800;
-    const payload = "x".repeat(cap * 12);
-    await provider.invoke("bash", { command: `printf '%s' ${JSON.stringify(payload)}`, async: true }, context());
+    await startBackgroundJob(provider, "seq -f 'line-%g-xxxxxxxxxxxxxxxxxxxxxxxx' 1 2000", context());
     const waited = (await provider.invoke(
       "wait",
       {},
@@ -111,10 +107,8 @@ describe("omp.wait", () => {
 
     const bash = await provider.describe("bash", context());
     expect((bash?.inputSchema.properties as Record<string, unknown> | undefined)?.async).toBeUndefined();
-    const started = (await later.invoke("bash", { command: "printf bound-later", async: true }, context())) as {
-      details: { async?: { state?: string } };
-    };
-    expect(started.details.async?.state).toBe("running");
+    const started = await startBackgroundJob(later, "printf bound-later", context());
+    expect(started.jobId).toBeDefined();
 
     const waited = (await provider.invoke("wait", {}, context())) as { ok: boolean; output: string };
     expect(waited.output).not.toContain("bound-later");
