@@ -2,7 +2,7 @@ import { AgentRegistry, type AgentSession } from "@oh-my-pi/pi-coding-agent";
 import type { AsyncJobManagerApi } from "@oh-my-pi/pi-coding-agent/async";
 import { isSettingsInitialized, Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import type { AgentSessionHandle } from "@oh-my-pi/pi-coding-agent/session/agent-session-handle";
-import { cfgAsyncEnabled } from "@oh-my-pi/pi-coding-agent/tools/settings";
+import * as hostToolSettings from "@oh-my-pi/pi-coding-agent/tools/settings";
 
 export type LiveAgentSession = AgentSessionHandle
   & Partial<Pick<AgentSession, "asyncJobManager" | "getAgentId" | "settings">>;
@@ -41,14 +41,23 @@ export const ompJobScope = (getSessionId: () => string | null): OmpJobScope | un
   };
 };
 
+/** Exists on hosts before 19.5 only, together with `bash.autoBackground.enabled`; later hosts always run background jobs and reject both settings. */
+const hostAsyncSetting: { get(settings: Settings): boolean } | undefined = Reflect.get(
+  hostToolSettings,
+  "cfgAsyncEnabled",
+);
+
 const hostAsyncEnabled = (): boolean =>
-  isSettingsInitialized() ? cfgAsyncEnabled.get(Settings.instance) : true;
+  hostAsyncSetting && isSettingsInitialized() ? hostAsyncSetting.get(Settings.instance) : true;
 
 export const shellBackgroundSettings = (
   jobs: OmpJobScope | undefined,
   asyncEnabled: () => boolean = hostAsyncEnabled,
   autoBackground: () => boolean = () => false,
-): Record<string, unknown> => ({
-  "async.enabled": jobs ? asyncEnabled() : false,
-  "bash.autoBackground.enabled": jobs ? autoBackground() : false,
-});
+): Record<string, unknown> =>
+  hostAsyncSetting
+    ? {
+        "async.enabled": jobs ? asyncEnabled() : false,
+        "bash.autoBackground.enabled": jobs ? autoBackground() : false,
+      }
+    : {};
