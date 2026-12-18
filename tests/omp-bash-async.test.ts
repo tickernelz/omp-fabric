@@ -2,8 +2,9 @@ import { AgentRegistry } from "@oh-my-pi/pi-coding-agent";
 import { AsyncJobManager } from "@oh-my-pi/pi-coding-agent/async";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FabricInvocationContext } from "../src/protocol.js";
-import { ompJobScope, shellBackgroundSettings } from "../src/providers/omp-session-scope.js";
+import { hostBashTakesAsync, ompJobScope, shellBackgroundSettings } from "../src/providers/omp-session-scope.js";
 import { OmpToolsProvider, setOmpSessionIdentity } from "../src/providers/omp-tools-provider.js";
+import { startBackgroundJob } from "./host-background-job.js";
 
 const SESSION_ID = "omp-bash-async-session";
 const OWNER_ID = "omp-bash-async-owner";
@@ -57,7 +58,7 @@ afterEach(async () => {
 });
 
 describe("omp.bash background jobs", () => {
-  it("runs an async command as a managed job and delivers its result to the owner", async () => {
+  it.runIf(hostBashTakesAsync)("runs an async command as a managed job and delivers its result to the owner", async () => {
     const manager = liveManager();
     registerSession(manager);
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
@@ -86,6 +87,23 @@ describe("omp.bash background jobs", () => {
     expect(manager.getJob(result.jobId)?.ownerId).toBe(OWNER_ID);
   });
 
+  it.runIf(!hostBashTakesAsync)("runs a trailing-& command as a job of the owner that omp.wait collects", async () => {
+    const manager = liveManager();
+    registerSession(manager);
+    setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
+
+    const provider = await OmpToolsProvider.create(process.cwd());
+    expect((await bashDescriptor(provider)).properties.async).toBeUndefined();
+
+    const started = await startBackgroundJob(provider, "printf background-ran", context());
+    expect(started.jobId).toBeDefined();
+    expect(manager.getJob(String(started.jobId))?.ownerId).toBe(OWNER_ID);
+    expect(started.output.split("\n")[0]).not.toContain("background-ran");
+
+    const waited = (await provider.invoke("wait", {}, context())) as { output: string };
+    expect(waited.output).toContain("background-ran");
+  });
+
   it("keeps a foreground command in the foreground whatever its timeout", async () => {
     registerSession(liveManager());
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
@@ -111,16 +129,12 @@ describe("omp.bash background jobs", () => {
     registerSession(manager, "second-session");
     sessionId = "second-session";
 
-    const started = (await provider.invoke(
-      "bash",
-      { command: "printf renamed", async: true },
-      context(),
-    )) as { details: { async?: { jobId?: string } } };
+    const started = await startBackgroundJob(provider, "printf renamed", context());
 
-    expect(manager.getJob(String(started.details.async?.jobId))?.ownerId).toBe(OWNER_ID);
+    expect(manager.getJob(String(started.jobId))?.ownerId).toBe(OWNER_ID);
   });
 
-  it("drops async from the surface when no agent owns this session", async () => {
+  it.runIf(hostBashTakesAsync)("drops async from the surface when no agent owns this session", async () => {
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
     const provider = await OmpToolsProvider.create(process.cwd());
 
@@ -133,7 +147,7 @@ describe("omp.bash background jobs", () => {
     ).rejects.toThrow("Async bash execution is disabled");
   });
 
-  it("drops async from the surface when the owning session has no job manager", async () => {
+  it.runIf(hostBashTakesAsync)("drops async from the surface when the owning session has no job manager", async () => {
     registerSession(undefined);
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
     const provider = await OmpToolsProvider.create(process.cwd());
@@ -141,7 +155,7 @@ describe("omp.bash background jobs", () => {
     expect((await bashDescriptor(provider)).properties.async).toBeUndefined();
   });
 
-  it("keeps the shell parameter descriptions in both schema branches", async () => {
+  it.runIf(hostBashTakesAsync)("keeps the shell parameter descriptions in both schema branches", async () => {
     registerSession(liveManager());
     setOmpSessionIdentity({ getSessionId: () => SESSION_ID });
     const armed = await bashDescriptor(await OmpToolsProvider.create(process.cwd()));
@@ -158,7 +172,7 @@ describe("omp.bash background jobs", () => {
   });
 });
 
-describe("shellBackgroundSettings", () => {
+describe.runIf(hostBashTakesAsync)("shellBackgroundSettings", () => {
   const scope = { manager: {} as AsyncJobManager, agentId: () => OWNER_ID };
 
   it("mirrors the host async switch and leaves auto-background off by default", () => {
@@ -188,6 +202,14 @@ describe("shellBackgroundSettings", () => {
       "async.enabled": false,
       "bash.autoBackground.enabled": false,
     });
+  });
+});
+
+describe.runIf(!hostBashTakesAsync)("shellBackgroundSettings without a host async setting", () => {
+  it("passes no setting the host would reject as unknown", () => {
+    const scope = { manager: {} as AsyncJobManager, agentId: () => OWNER_ID };
+    expect(shellBackgroundSettings(scope, () => true, () => true)).toEqual({});
+    expect(shellBackgroundSettings(undefined)).toEqual({});
   });
 });
 

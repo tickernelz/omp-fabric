@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.29.2
+
+### Changed
+
+- Development and CI now run against OMP 19.8.0 (the `@oh-my-pi/*` dev pins moved from 19.2.1). The peer range stays `>=19.2.1`.
+- On OMP 19.5 and later, which removed the bash `async` parameter, the guidance tells the model to start a background job by ending the command with `&`; the call returns at once with `details.backgroundJobs`, and `omp.wait()` collects the result. Hosts before 19.5 keep the `async: true` guidance. `docs/providers.md`, the `fabric-exec` skill and the `executor.autoBackground` setting text describe both.
+
+### Fixed
+
+- A `[took Ns]` line is removed from settled `omp.bash` output only where the host puts it, at the start of a notice block after the output; a line the command printed itself is kept.
+
+### Notes
+
+- Host-facing tests (20 files) run green on both host generations: 461 passed and 7 skipped with OMP 19.8.0 packages, 468 passed and 2 skipped with 19.2.1. Background-job tests run the `async: true` path or the trailing `&` path, whichever the host supports.
+
+
 ## 1.29.1
 
 ### Fixed

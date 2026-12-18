@@ -14,6 +14,7 @@ import { CapturedToolCatalog } from "../src/capture/catalog.js";
 import { DEFAULT_FABRIC_CONFIG } from "../src/config.js";
 import { ActionRegistry, type FabricCallAudit } from "../src/core/action-registry.js";
 import { NESTED_TOOL_CALL_ID_PREFIX } from "../src/core/action-registry.js";
+import { ompBashExitMetadata } from "../src/core/omp-bash-error.js";
 import { OmpToolsProvider, TRUNCATION_MARKER } from "../src/providers/omp-tools-provider.js";
 import { defaultBashRootParent } from "../src/storage/retention.js";
 
@@ -133,18 +134,14 @@ describe("OmpToolsProvider lifecycle", () => {
     });
   });
 
-  it("real bash nonzero-exit message matches the guest settle regex", async () => {
+  it("real bash nonzero exit carries its exit code as settle metadata", async () => {
     const runner = makeRunner();
     const registry = registerWithRunner(runner);
     const error = await registry
       .invoke("omp.bash", { command: "exit 7" }, baseContext)
       .then(() => undefined, (e: unknown) => e as Error);
     expect(error).toBeInstanceOf(Error);
-    const message = (error as Error).message;
-    // Mirrors the settle catch in src/runtime/quickjs-runtime.ts.
-    const match = /(?:^|\n\n)Command exited with code (\d+)$/.exec(message);
-    expect(match).not.toBeNull();
-    expect(Number(match![1])).toBe(7);
+    expect(ompBashExitMetadata(error)?.exitCode).toBe(7);
   });
 
   it("applies a tool_result content patch to a core tool result", async () => {

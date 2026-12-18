@@ -18,7 +18,7 @@ type Patch = "none" | "prefix" | "suffix" | "replace" | "deny" | "recover";
 type ResultEvent = ToolResultEvent;
 type ResultPatch = { content?: ResultEvent["content"]; isError?: boolean } | undefined;
 const annotation = "✓ middleware annotation";
-const command = "printf 'probe-output\\n'; exit 7";
+const command = "printf 'probe-output\\n'; (exit 7)";
 const cwd = process.cwd();
 
 async function run(
@@ -113,7 +113,7 @@ describe.each(["quickjs", "node-process"] as const)("omp.bash settle via %s", (r
     ] as const)("settles after %s without restoring original content", async (_name, transform, output) => {
       const result = await run(runtime, "none", {
         captured,
-        command: "printf '  private-value\\n'; exit 7",
+        command: "printf '  private-value\\n'; (exit 7)",
         middleware: (event: ResultEvent): ResultPatch => ({
           content: transform(event.content.filter((part) => part.type === "text").map((part) => part.text).join("\n"))
             .split("\n").map((text) => ({ type: "text" as const, text })),
@@ -176,10 +176,10 @@ describe.each(["quickjs", "node-process"] as const)("omp.bash settle via %s", (r
 
   it("does not settle a timeout even with an exit marker in stdout", async () => {
     const result = await run(runtime, "suffix", {
-      command: "printf 'Command exited with code 7'; sleep 3", timeout: 1,
+      command: "printf 'Command exited with code 7\\n\\n[exit code 7]'; sleep 3", timeout: 1,
     });
     expect(result.success).toBe(false);
-    expect(result.error).toContain("Command timed out");
+    expect(result.error).toMatch(/Command timed out|\[timed out after 1s\]/);
   });
 
   it("does not settle cancellation", async () => {

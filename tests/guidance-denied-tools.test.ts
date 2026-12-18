@@ -54,6 +54,13 @@ describe("execution guidance against a host without ls", () => {
     expect(guidance).toContain("guest tools turned off");
     expect(guidance).toContain("Pass `async: true` to start the command");
   });
+
+  it("teaches a trailing & instead of async: true on a host without the async parameter", () => {
+    const guidance = fabricExecutionKernelGuidance(true, [], false);
+    expect(guidance).not.toContain("async: true");
+    expect(guidance).toContain("End the command with `&`");
+    expect(guidance).toContain("details.backgroundJobs");
+  });
 });
 
 describe("denied guest tools", () => {

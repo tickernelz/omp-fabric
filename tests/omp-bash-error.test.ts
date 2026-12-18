@@ -34,6 +34,24 @@ describe("native bash exit classification", () => {
     expect(ompBashExitMetadata(error)).toBeUndefined();
   });
 
+  it("reads the [exit code N] marker of OMP 19.3 and later and drops the timing block", () => {
+    const error = classifyOmpBashError(new Error("out\n\n[took 1.56s]\n\n[exit code 3]"));
+    expect(ompBashExitMetadata(error)).toEqual({ exitCode: 3, output: "out" });
+  });
+
+  it("keeps a [took Ns] line that the command itself printed", () => {
+    const output = "line1\n[took 2s]\nline3";
+    const error = classifyOmpBashError(new Error(`${output}\n\n[exit code 3]`));
+    expect(ompBashExitMetadata(error)).toEqual({ exitCode: 3, output });
+  });
+
+  it("does not classify [exit code 0] or a trailing annotation as a native exit", () => {
+    for (const message of ["[exit code 0]", "out\n\n[exit code 7]\nannotation"]) {
+      const error = new Error(message);
+      expect(classifyOmpBashError(error)).toBe(error);
+    }
+  });
+
   it("uses the native exit code even when annotations contain another marker", () => {
     const original = new Error("out\n\nCommand exited with code 7");
     const error = ompBashResultError(classifyOmpBashError(original), original.message + "\n\nCommand exited with code 9");

@@ -47,6 +47,8 @@ const hostAsyncSetting: { get(settings: Settings): boolean } | undefined = Refle
   "cfgAsyncEnabled",
 );
 
+export const hostBashTakesAsync = hostAsyncSetting !== undefined;
+
 const hostAsyncEnabled = (): boolean =>
   hostAsyncSetting && isSettingsInitialized() ? hostAsyncSetting.get(Settings.instance) : true;
 
