@@ -50,6 +50,14 @@ jobs:
       - name: Check host imports
         if: matrix.shard == 1
         run: bun run check:host-imports
+      - name: Check host imports against the latest OMP release
+        if: matrix.shard == 1 && runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo can1357/oh-my-pi --pattern omp-linux-x64 --dir "$RUNNER_TEMP/omp"
+          chmod +x "$RUNNER_TEMP/omp/omp-linux-x64"
+          bun run check:host-imports -- --binary "$RUNNER_TEMP/omp/omp-linux-x64"
       - name: Lint (dead code)
         if: matrix.shard == 1
         run: bun run lint:dead

@@ -8,8 +8,22 @@ class OmpBashExitError extends Error {
     super(message);
   }
 }
+const exitStatus = (code: string): string => `(?:Command exited with code ${code}|\\[exit code ${code}\\])`;
+
+const WALL_TIME_NOTICE = /^\[took [\d.]+s\]\r?$/;
+
+const stripWallTimeNotices = (text: string): string => {
+  const lines = text.split("\n");
+  for (let index = lines.length - 1; index >= 0; index--) {
+    if (!WALL_TIME_NOTICE.test(lines[index] ?? "")) continue;
+    const ownBlock = lines[index - 1] === "" && (index + 1 === lines.length || lines[index + 1] === "");
+    lines.splice(ownBlock ? index - 1 : index, ownBlock ? 2 : 1);
+  }
+  return lines.join("\n");
+};
+
 export const stripOmpBashTiming = (text: string): string =>
-  text
+  stripWallTimeNotices(text)
     .replace(/(\r?\n)\r?\n\r?\nWall time:? [^\r\n]+\r?\n\r?\n/g, "$1\n")
     .replace(/(\r?\n)\r?\n\r?\nWall time:? [^\r\n]+$/g, "$1")
     .replace(/(\r?\n)\r?\nWall time:? [^\r\n]+\r?\n\r?\n/g, "$1\n")
@@ -17,9 +31,9 @@ export const stripOmpBashTiming = (text: string): string =>
 
 export function classifyOmpBashError(error: unknown): unknown {
   if (!(error instanceof Error)) return error;
-  const match = /(?:^|\n\n)Command exited with code (\d+)$/.exec(error.message);
+  const match = new RegExp(`(?:^|\\n\\n)${exitStatus("(\\d+)")}$`).exec(error.message);
   if (!match) return error;
-  const exitCode = Number(match[1]);
+  const exitCode = Number(match[1] ?? match[2]);
   if (!Number.isSafeInteger(exitCode) || exitCode <= 0) return error;
   return new OmpBashExitError(
     error.message,
@@ -39,7 +53,7 @@ function bashResultOutput(original: { message: string; exitCode: number; output:
     return processed.slice(0, index + original.output.length) + processed.slice(index + message.length);
   }
 
-  const marker = new RegExp(`(?:^|\\r?\\n\\r?\\n)Command exited with code ${original.exitCode}(?=\\r?\\n|$)`, "g");
+  const marker = new RegExp(`(?:^|\\r?\\n\\r?\\n)${exitStatus(String(original.exitCode))}(?=\\r?\\n|$)`, "g");
   const match = marker.exec(processed);
   if (!match || marker.exec(processed)) return processed;
   const prefix = processed.slice(0, match.index);
@@ -49,7 +63,7 @@ function bashResultOutput(original: { message: string; exitCode: number; output:
 }
 
 export function ompBashExitError(exitCode: number, text: string): Error {
-  const marker = new RegExp(`(?:^|\\r?\\n\\r?\\n)Command exited with code ${exitCode}(?=\\r?\\n|$)`);
+  const marker = new RegExp(`(?:^|\\r?\\n\\r?\\n)${exitStatus(String(exitCode))}(?=\\r?\\n|$)`);
   const match = marker.exec(text);
   if (!match) return new OmpBashExitError(text, exitCode, text);
   const prefix = text.slice(0, match.index);

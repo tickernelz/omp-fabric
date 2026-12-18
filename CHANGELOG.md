@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.29.1
+
+### Fixed
+
+- Fabric failed to load on OMP 19.5.0 and later with `Export named 'cfgAsyncEnabled' not found in module '...@oh-my-pi/pi-coding-agent/tools/settings'`. OMP 19.5.0 removed the `async.enabled` and `bash.autoBackground.*` settings and always runs background jobs. Fabric now reads `async.enabled` only on hosts that still register it, and it stops passing either setting to hosts that reject them as unknown (`Unknown setting "async.enabled"`). On those hosts Fabric sets the tool session's `timedPromotion` from `executor.autoBackground`, so a foreground `omp.bash` call stays in the foreground by default, as before.
+- A nonzero `omp.bash` exit is recognised again on OMP 19.3 and later, where the host ends the output with `[exit code N]` in place of `Command exited with code N`. The `[took Ns]` timing notice is removed from the settled output, as `Wall time:` was before.
+- `check:host-imports --binary <omp>` checked only that each `@oh-my-pi/*` specifier exists in the binary. The imported names were checked against the packages pinned in this repository (19.2.1), where `cfgAsyncEnabled` still exists, so the gate passed against a 19.5+ binary. The check now loads a probe extension inside the given binary (`omp --mode rpc`, no model call, under 2 s) and checks every specifier and named import there. CI runs it against the latest OMP release binary on Linux.
+
+### Notes
+
+- Measured: `check:host-imports --binary` on the 1.29.0 build fails on omp 19.6.1 and 19.8.0 (`no export cfgAsyncEnabled`) and passes on 19.4.6; on this build it passes on all three.
+- Live: `omp -p` on omp 19.8.0 with the 1.29.0 build as `--extension` fails with the error above; with this build `fabric_exec` returns `omp.bash` output on 19.8.0 and on 19.4.6.
+- Still open on OMP 19.5 and later: the bash tool no longer takes `async`, so `omp.bash({ async: true })` runs in the foreground there, and the guidance still describes `async: true`.
+
+
 ## 1.29.0
 
 ### Added

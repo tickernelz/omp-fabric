@@ -199,6 +199,10 @@ const createNativeSession = (
         }
       : {}),
   };
+  Object.defineProperty(session, "timedPromotion", {
+    get: () => jobs !== undefined && (autoBackground?.() ?? false),
+    enumerable: true,
+  });
   return messaging ? withHostMessaging(session, identity, settingsOverrides) : session;
 };
 
