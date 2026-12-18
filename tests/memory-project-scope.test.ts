@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FabricMemoryConfig } from "../src/config.js";
 import {
   PROJECT_SESSION_DIR_MISSING,
@@ -76,6 +76,20 @@ describe("project session directory naming", () => {
     fs.mkdirSync(nested, { recursive: true });
     expect(sessionDirNamesForCwd(nested).canonical)
       .toBe(`-tmp-${tempSegment(root)}-inner-leaf`);
+  });
+
+  it("prefers the temp root when it nests inside home and keeps the home name as legacy", () => {
+    const root = temporaryDirectory("nested-home");
+    const tempRoot = fs.realpathSync(os.tmpdir());
+    const home = path.dirname(tempRoot);
+    const homeSpy = vi.spyOn(os, "homedir").mockReturnValue(home);
+    try {
+      const names = sessionDirNamesForCwd(root);
+      expect(names.canonical).toBe(`-tmp-${tempSegment(root)}`);
+      expect(names.legacy).toContain(`-${path.relative(home, root).replace(/[/\\:]/g, "-")}`);
+    } finally {
+      homeSpy.mockRestore();
+    }
   });
 
   it("keeps the wrapped absolute form only for paths outside home and tmp", () => {
