@@ -62,14 +62,15 @@ export const sessionDirNamesForCwd = (cwd: string): { canonical: string; legacy:
   const canonicalCwd = resolveEquivalentPath(resolved);
   const homeRelative = path.relative(resolveEquivalentPath(os.homedir()), canonicalCwd);
   const tempRelative = path.relative(resolveEquivalentPath(os.tmpdir()), canonicalCwd);
+  const inHome = isWithinRoot(homeRelative);
   let canonical: string;
   let scope: SessionDirScope;
-  if (isWithinRoot(homeRelative)) {
-    canonical = encodeRelativeDirName("-", homeRelative);
-    scope = "home";
-  } else if (isWithinRoot(tempRelative)) {
+  if (isWithinRoot(tempRelative)) {
     canonical = encodeRelativeDirName("-tmp", tempRelative);
     scope = "tmp";
+  } else if (inHome) {
+    canonical = encodeRelativeDirName("-", homeRelative);
+    scope = "home";
   } else {
     canonical = encodeAbsoluteDirName(canonicalCwd);
     scope = "abs";
@@ -80,6 +81,9 @@ export const sessionDirNamesForCwd = (cwd: string): { canonical: string; legacy:
       encodeAbsoluteDirName(canonicalCwd),
       encodeAbsoluteDirName(resolved),
       encodeHashedDirName(canonicalCwd, scope),
+      ...(scope === "tmp" && inHome
+        ? [encodeRelativeDirName("-", homeRelative), encodeHashedDirName(canonicalCwd, "home")]
+        : []),
     ]
   ) {
     if (name !== canonical && !legacy.includes(name)) legacy.push(name);

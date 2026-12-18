@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Memory recall did not find sessions of a project under the temp root when the temp root sits inside home (Windows `%USERPROFILE%\AppData\Local\Temp`) on OMP 19.8, which checks the temp root first and writes those sessions under `-tmp-...`. Fabric now names the directory the same way and keeps the home-relative name as a superseded one, so sessions an older OMP wrote there are still found.
 - A `[took Ns]` line is removed from settled `omp.bash` output only where the host puts it, at the start of a notice block after the output; a line the command printed itself is kept.
 
 ### Notes
